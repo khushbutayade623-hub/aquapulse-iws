@@ -6,7 +6,8 @@ import plotly.graph_objects as go
 import time
 
 # --- PAGE CONFIG ---
-st.set_page_config(page_title="AquaPulse IWS | Municipal Leak & Contamination Dashboard", layout="wide")
+st.set_page_config(page_title="AquaPulse IWS | Municipal Leak & Contamination Dashboard", page_icon="20261224_161615_0000.png", layout="wide")
+
 
 st.title("💧 AquaPulse IWS: Surge-Aware Leak & Contamination Detection")
 st.markdown("**Team STORMBREAKER | Smart Municipal Water Monitoring (AMRUT 2.0)**")
