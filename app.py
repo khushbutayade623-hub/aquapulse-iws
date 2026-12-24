@@ -7,6 +7,7 @@ import time
 
 # --- PAGE CONFIG ---
 st.set_page_config(page_title="AquaPulse IWS | Municipal Leak & Contamination Dashboard", page_icon="20261224_161615_0000.png", layout="wide")
+st.image("20261224_161615_0000.png", width=110)
 
 
 st.title("💧 AquaPulse IWS: Surge-Aware Leak & Contamination Detection")
