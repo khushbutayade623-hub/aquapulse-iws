@@ -6,58 +6,146 @@ import plotly.graph_objects as go
 import time
 
 # --- PAGE CONFIG ---
-st.set_page_config(page_title="AquaPulse IWS | Municipal Leak & Contamination Dashboard", page_icon="20261224_161615_0000.png", layout="wide")
-st.image("20261224_161615_0000.png", width=110)
+st.set_page_config(
+    page_title="AquaPulse IWS | Municipal Command Center",
+    page_icon="20261224_161615_0000.png",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
 
+# --- NATIVE APP & DARK SCADA THEME STYLING ---
+st.markdown("""
+<style>
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
+    header {visibility: hidden;}
+    .block-container {padding-top: 1.5rem; padding-bottom: 1rem;}
 
-st.title("💧 AquaPulse IWS: Surge-Aware Leak & Contamination Detection")
-st.markdown("**Team STORMBREAKER | Smart Municipal Water Monitoring (AMRUT 2.0)**")
+    .stApp {
+        background: radial-gradient(circle at top right, #0f2942 0%, #060b14 60%);
+        color: #f8fafc;
+        font-family: 'Inter', sans-serif;
+    }
 
-# --- SIDEBAR CONTROLS (FOR LIVE HACKATHON DEMO) ---
-st.sidebar.header("🎛️ Live Pipeline Simulator")
-st.sidebar.markdown("Simulate real-time IWS conditions for judges:")
+    div[data-testid="stMetric"] {
+        background: rgba(15, 35, 60, 0.75);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(0, 229, 255, 0.3);
+        border-radius: 16px;
+        padding: 18px 22px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    div[data-testid="stMetricLabel"] {
+        color: #38bdf8 !important;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+    }
+    div[data-testid="stMetricValue"] {
+        color: #ffffff !important;
+        font-size: 1.9rem !important;
+        font-weight: 700;
+    }
+
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 12px;
+        background-color: rgba(15, 35, 60, 0.5);
+        padding: 8px;
+        border-radius: 14px;
+        border: 1px solid rgba(56, 189, 248, 0.2);
+    }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 10px;
+        padding: 10px 20px;
+        color: #94a3b8;
+        font-weight: 600;
+    }
+    .stTabs [aria-selected="true"] {
+        background-color: #0284c7 !important;
+        color: #ffffff !important;
+    }
+
+    section[data-testid="stSidebar"] {
+        background-color: #070e1a;
+        border-right: 1px solid rgba(0, 229, 255, 0.2);
+    }
+
+    .whatsapp-card {
+        background-color: #0b141a;
+        border-left: 5px solid #25D366;
+        border-radius: 12px;
+        padding: 16px;
+        color: #e9edef;
+        font-family: sans-serif;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        margin-top: 10px;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+# --- TOP APP HEADER ---
+col_logo, col_title, col_badge = st.columns([1, 6, 2])
+with col_logo:
+    try:
+        st.image("20261224_161615_0000.png", width=85)
+    except Exception:
+        st.markdown("## 💧")
+with col_title:
+    st.markdown("<h1 style='margin:0; color:#00e5ff; font-size:2.1rem;'>AquaPulse IWS</h1>", unsafe_allow_html=True)
+    st.markdown("<p style='margin:0; color:#94a3b8;'><b>Team STORMBREAKER</b> • Municipal Water Intelligence & AI Leak Command Center</p>", unsafe_allow_html=True)
+with col_badge:
+    st.markdown("""
+    <div style='background:rgba(16,185,129,0.15); border:1px solid #10b981; border-radius:20px; padding:8px 14px; text-align:center; margin-top:12px;'>
+        <span style='color:#10b981; font-weight:700;'>● AMRUT 2.0 LIVE</span><br>
+        <span style='color:#cbd5e1; font-size:0.8rem;'>Jalgaon Ward 12 DMA</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+st.markdown("<br>", unsafe_allow_html=True)
+
+# --- SIDEBAR SIMULATOR CONTROLS ---
+st.sidebar.markdown("## 🎛️ Pipeline Control Deck")
+live_pulse = st.sidebar.toggle("🟢 Auto-Stream Live Telemetry", value=False)
 
 supply_state = st.sidebar.radio(
-    "1. Select Current IWS Supply Phase:",
+    "Select IWS Supply Phase:",
     [
-        "Phase 1: Dry Mode (Idle / Depressurized)",
-        "Phase 2: Surge Masking (First 15m Valve Opening)",
-        "Phase 3: Steady Flow (Active Supply Window)"
+        "Phase 1: Dry Mode (Depressurized)",
+        "Phase 2: Surge Masking (First 15m)",
+        "Phase 3: Steady Flow (Active)"
     ],
     index=2
 )
 
-inject_leak = st.sidebar.checkbox("🚨 Simulate Major Pipe Burst (Mass Imbalance)", value=False)
-inject_suction = st.sidebar.checkbox("☣️ Simulate Negative Pressure (Sewage Suction)", value=False)
+st.sidebar.markdown("---")
+st.sidebar.markdown("### ⚠️ Fault Injection (Demo)")
+inject_leak = st.sidebar.toggle("🚨 Trigger Underground Pipe Burst", value=False)
+inject_suction = st.sidebar.toggle("☣️ Trigger Sewage Vacuum Suction", value=False)
 
-# --- GENERATE SIMULATED SENSOR DATA (DMA INLET VS OUTLET) ---
-np.random.seed(42)
-time_steps = pd.date_range("2027-01-01 06:00", periods=60, freq="1min")
+# --- REAL-TIME TELEMETRY ENGINE ---
+seed_val = int(time.time()) if live_pulse else 42
+np.random.seed(seed_val % 10000)
 
-# Baseline steady flow (Liters/min) and Pressure (MPa)
-q_in = np.random.normal(500, 5, 60)
-q_out = q_in - np.random.normal(4, 2, 60)  # Normal minor friction/loss < 1%
-pressure = np.random.normal(0.45, 0.01, 60)
+time_steps = pd.date_range("2026-12-30 06:00", periods=60, freq="1min")
+q_in = np.random.normal(502, 3.5, 60)
+q_out = q_in - np.random.normal(3.8, 1.2, 60)
+pressure = np.random.normal(0.46, 0.01, 60)
 
-# Apply Phase-Specific Physics
 if "Phase 1" in supply_state:
     q_in = np.zeros(60)
     q_out = np.zeros(60)
-    pressure = np.random.normal(0.01, 0.005, 60)
+    pressure = np.random.normal(0.01, 0.004, 60)
     if inject_suction:
-        pressure[-15:] = np.random.normal(-0.08, 0.01, 15)  # Vacuum suction!
+        pressure[-15:] = np.random.normal(-0.08, 0.01, 15)
 
 elif "Phase 2" in supply_state:
-    # Water hammer & air purging spikes during first 15 mins
-    q_in = np.random.uniform(650, 950, 60)
-    q_out = np.random.uniform(200, 800, 60)  # Huge transient difference
-    pressure = np.random.uniform(0.75, 1.15, 60)  # High pressure spikes
+    q_in = np.random.uniform(700, 950, 60)
+    q_out = np.random.uniform(250, 780, 60)
+    pressure = np.random.uniform(0.82, 1.16, 60)
 
 elif "Phase 3" in supply_state:
     if inject_leak:
-        # Sudden drop in outlet flow after minute 40
-        q_out[40:] = q_out[40:] - np.random.normal(145, 8, 20)
-        pressure[40:] = pressure[40:] - 0.18
+        q_out[40:] = q_out[40:] - np.random.normal(152, 6, 20)
+        pressure[40:] = pressure[40:] - 0.19
 
 df = pd.DataFrame({
     "Time": time_steps,
@@ -67,65 +155,96 @@ df = pd.DataFrame({
 })
 df["Mass_Balance_Loss"] = np.round(df["Inlet_Flow_LPM"] - df["Outlet_Flow_LPM"], 1)
 
-# --- 3-STATE LOGIC + ISOLATION FOREST ML ---
-# Train Isolation Forest on normal steady-state mass balance (approx 0 to 10 LPM)
-normal_training_data = np.random.normal(4, 2, (200, 1))
+# --- ISOLATION FOREST ANOMALY MODEL ---
 iso_forest = IsolationForest(contamination=0.05, random_state=42)
-iso_forest.fit(normal_training_data)
-
-df["ML_Anomaly"] = iso_forest.predict(df[["Mass_Balance_Loss"]])  # -1 = Anomaly, 1 = Normal
-
+iso_forest.fit(np.random.normal(4, 2, (200, 1)))
+df["ML_Anomaly"] = iso_forest.predict(df[["Mass_Balance_Loss"]])
 latest = df.iloc[-1]
 
-# --- TOP KPI METRICS ---
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("DMA Inlet Flow (Q_in)", f"{latest['Inlet_Flow_LPM']} L/min")
-col2.metric("DMA Outlet Flow (Q_out)", f"{latest['Outlet_Flow_LPM']} L/min")
-col3.metric("Mass Imbalance (ΔQ)", f"{latest['Mass_Balance_Loss']} L/min")
-col4.metric("Line Pressure", f"{latest['Pressure_MPa']} MPa")
+# --- TOP KPI ROW ---
+k1, k2, k3, k4 = st.columns(4)
+k1.metric("DMA Inlet (Q_in)", f"{latest['Inlet_Flow_LPM']} L/m", "LoRaWAN 865 MHz")
+k2.metric("DMA Outlet (Q_out)", f"{latest['Outlet_Flow_LPM']} L/m", f"ΔQ: {latest['Mass_Balance_Loss']} L/m")
+k3.metric("Water Loss Rate", f"{latest['Mass_Balance_Loss']} L/m", "Isolation Forest AI")
+k4.metric("Pipeline Pressure", f"{latest['Pressure_MPa']} MPa", "0–1.2 MPa Transducer")
 
-st.divider()
+st.markdown("<br>", unsafe_allow_html=True)
 
-# --- SMART ALERT BANNER (3-STATE FILTERING) ---
-if "Phase 1" in supply_state:
-    if latest["Pressure_MPa"] < 0:
-        st.error("☣️ **CRITICAL CONTAMINATION ALERT (DRY MODE):** Negative vacuum pressure detected (-0.08 MPa) in **Sector 4 (Jalgaon Ward 12)**! High risk of sewage back-siphonage. WhatsApp SOS sent to Municipal Engineer.")
+# --- APP NAVIGATION TABS ---
+tab1, tab2, tab3 = st.tabs(["📡 Live Command Center", "🧠 AI Hydraulic Analytics", "📲 Automated Field Alerts"])
+
+with tab1:
+    if "Phase 1" in supply_state:
+        if latest["Pressure_MPa"] < 0:
+            st.error("☣️ **CRITICAL SEWAGE SUCTION ALERT:** Negative vacuum pressure (-0.08 MPa) in **Jalgaon Sector 4**! High contamination risk.")
+        else:
+            st.info("💤 **DRY MODE (IDLE):** Supply off. ESP32 nodes in Ultra-Low Power Sleep; vacuum watch active.")
+    elif "Phase 2" in supply_state:
+        st.warning("🛡️ **SURGE MASKING ACTIVE:** Morning valve-opening pressure spikes (1.10+ MPa) suppressed. **0 False Alarms.**")
+    elif "Phase 3" in supply_state:
+        if latest["ML_Anomaly"] == -1 and latest["Mass_Balance_Loss"] > 25:
+            st.error(f"🚨 **UNDERGROUND PIPE BURST CONFIRMED:** AI flagged **{latest['Mass_Balance_Loss']} L/min** water loss in **Sector 4 (Jalgaon DMA)**!")
+        else:
+            st.success("✅ **SYSTEM OPTIMAL:** Inlet and outlet volumes balanced. Zero leaks detected.")
+
+    col_chart, col_map = st.columns([3, 2])
+    with col_chart:
+        st.markdown("#### 📈 Real-Time Flow Signature")
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=df["Time"], y=df["Inlet_Flow_LPM"], name="Inlet (Q_in)", line=dict(color="#00e5ff", width=3)))
+        fig.add_trace(go.Scatter(x=df["Time"], y=df["Outlet_Flow_LPM"], name="Outlet (Q_out)", line=dict(color="#10b981", width=3)))
+        fig.update_layout(
+            paper_bgcolor="rgba(15, 35, 60, 0.5)",
+            plot_bgcolor="rgba(6, 11, 20, 0.8)",
+            font=dict(color="#e2e8f0"),
+            height=330,
+            margin=dict(l=10, r=10, t=20, b=10),
+            yaxis_title="Flow (L/min)",
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        )
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+    with col_map:
+        st.markdown("#### 🗺️ Jalgaon Ward 12 GIS Map")
+        map_data = pd.DataFrame({
+            "lat": [21.0077, 21.0120, 21.0045],
+            "lon": [75.5626, 75.5680, 75.5590]
+        })
+        st.map(map_data, zoom=13)
+        st.caption("📍 Pinpointed DMA: Sector 4 | Node Cost: ₹3,500 | LiFePO4: 98%")
+
+with tab2:
+    st.markdown("#### 🔬 Pressure & Mass-Balance Telemetry Logs")
+    fig_p = go.Figure()
+    fig_p.add_trace(go.Scatter(x=df["Time"], y=df["Pressure_MPa"], name="Pressure (MPa)", fill='tozeroy', line=dict(color="#f59e0b", width=3)))
+    fig_p.update_layout(
+        paper_bgcolor="rgba(15, 35, 60, 0.5)",
+        plot_bgcolor="rgba(6, 11, 20, 0.8)",
+        font=dict(color="#e2e8f0"),
+        height=260,
+        margin=dict(l=10, r=10, t=20, b=10),
+        yaxis_title="Pressure (MPa)"
+    )
+    st.plotly_chart(fig_p, use_container_width=True, config={"displayModeBar": False})
+    st.dataframe(df.tail(8), use_container_width=True)
+
+with tab3:
+    st.markdown("#### 📲 Live Twilio WhatsApp Engineer Dispatch Preview")
+    if ("Phase 3" in supply_state and inject_leak) or ("Phase 1" in supply_state and inject_suction):
+        alert_type = "🚨 MAJOR PIPE BURST DETECTED" if inject_leak else "☣️ NEGATIVE SEWAGE SUCTION DETECTED"
+        st.markdown(f"""
+        <div class="whatsapp-card">
+            <b style="color:#25D366;">✓✓ WhatsApp Dispatch Sent • Jalgaon Municipal Water Dept.</b><br><br>
+            <b>{alert_type}</b><br>
+            • <b>Location:</b> DMA Sector 4, Ward 12, Jalgaon (21.0077° N, 75.5626° E)<br>
+            • <b>Measured Loss:</b> {latest['Mass_Balance_Loss']} L/min | <b>Pressure:</b> {latest['Pressure_MPa']} MPa<br>
+            • <b>Action Required:</b> Dispatch field valve team immediately.
+        </div>
+        """, unsafe_allow_html=True)
     else:
-        st.info("💤 **DRY MODE (IDLE):** Pipes depressurized. ESP32 nodes in Ultra-Low Power Sleep Mode. Vacuum watch active.")
+        st.info("No active emergencies. Toggle **Trigger Underground Pipe Burst** or **Trigger Sewage Vacuum Suction** in the sidebar to preview the automated WhatsApp dispatch.")
 
-elif "Phase 2" in supply_state:
-    st.warning("🛡️ **SURGE MASKING ACTIVE (FIRST 15 MINS):** Valve opening & air-purging pressure spikes detected (1.10+ MPa). **Transient surges ignored — 0 False Alarms triggered.**")
-
-elif "Phase 3" in supply_state:
-    if latest["ML_Anomaly"] == -1 and latest["Mass_Balance_Loss"] > 25:
-        st.error(f"🚨 **CONFIRMED UNDERGROUND PIPE BURST:** Isolation Forest ML flagged persistent mass imbalance (**{latest['Mass_Balance_Loss']} L/min lost**) in **Sector 4 (200m–500m DMA Segment)**. GPS coordinates dispatched via Twilio/WhatsApp!")
-    else:
-        st.success("✅ **STEADY FLOW NORMAL:** Inlet and outlet volumes balanced. Zero leaks detected.")
-
-# --- CHARTS & GIS MAP ---
-left_chart, right_map = st.columns([3, 2])
-
-with left_chart:
-    st.subheader("📈 Real-Time Flow & Surge Signature")
-    fig = go.Figure()
-    fig.add_trace(go.Scatter(x=df["Time"], y=df["Inlet_Flow_LPM"], name="Inlet Flow (Q_in)", line=dict(color="#1f77b4", width=3)))
-    fig.add_trace(go.Scatter(x=df["Time"], y=df["Outlet_Flow_LPM"], name="Outlet Flow (Q_out)", line=dict(color="#2ca02c", width=3)))
-    fig.update_layout(height=350, margin=dict(l=10, r=10, t=30, b=10), yaxis_title="Flow Rate (Liters/Min)")
-    st.plotly_chart(fig, use_container_width=True)
-
-with right_map:
-    st.subheader("🗺️ Live GIS DMA Zone Map (Jalgaon)")
-    # Coordinates centered around Jalgaon, Maharashtra
-    map_data = pd.DataFrame({
-        "lat": [21.0077, 21.0120, 21.0045],
-        "lon": [75.5626, 75.5680, 75.5590],
-        "Zone": ["Sector 4 (Target DMA)", "Sector 2 (Normal)", "Sector 7 (Normal)"]
-    })
-    st.map(map_data, zoom=13)
-    st.caption("📍 Pinpointed DMA Segment: Sector 4 | Node Cost: ₹3,500 | LoRaWAN 865 MHz Online")
-
-# --- EDGE-CASE & IMPACT SUMMARY ---
-with st.expander("📊 View Ward-Level Impact & Edge-Case Logs"):
-    st.write("- **Estimated Daily Water Saved:** 1.05 Million Liters/Day (₹15,000/day pumping cost saved)")
-    st.write("- **Hardware Status:** ESP32 + YF-S201 Flow Sensor + 0-1.2 MPa Transducer | Battery: 98% (LiFePO4)")
-    st.dataframe(df.tail(5), use_container_width=True)
+# --- AUTO-STREAM LOOP ---
+if live_pulse:
+    time.sleep(2)
+    st.rerun()
