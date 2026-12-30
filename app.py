@@ -82,27 +82,45 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# --- TOP APP HEADER ---
-col_logo, col_title, col_badge = st.columns([1, 6, 2])
-with col_logo:
-    try:
-        st.image("20261224_161615_0000.png", width=85)
-    except Exception:
-        st.markdown("## 💧")
-with col_title:
-    st.markdown("<h1 style='margin:0; color:#00e5ff; font-size:2.1rem;'>AquaPulse IWS</h1>", unsafe_allow_html=True)
-    st.markdown("<p style='margin:0; color:#94a3b8;'><b>Team STORMBREAKER</b> • Municipal Water Intelligence & AI Leak Command Center</p>", unsafe_allow_html=True)
-with col_badge:
-    st.markdown("""
-    <div style='background:rgba(16,185,129,0.15); border:1px solid #10b981; border-radius:20px; padding:8px 14px; text-align:center; margin-top:12px;'>
-        <span style='color:#10b981; font-weight:700;'>● AMRUT 2.0 LIVE</span><br>
-        <span style='color:#cbd5e1; font-size:0.8rem;'>Jalgaon Ward 12 DMA</span>
-    </div>
-    """, unsafe_allow_html=True)
-
-st.markdown("<br>", unsafe_allow_html=True)
+# --- MULTI-CITY MUNICIPAL DATABASE ---
+CITIES = {
+    "Jalgaon (Ward 12 - Sector 4)": {
+        "ward": "Jalgaon Ward 12 • Sector 4 DMA",
+        "coords": [[21.0077, 75.5626], [21.0120, 75.5680], [21.0045, 75.5590]],
+        "base_flow": 502.0,
+        "dept": "Jalgaon City Municipal Corporation (JCMC)"
+    },
+    "Pune (Kothrud - DMA Zone 3)": {
+        "ward": "Pune Kothrud • DMA Zone 3",
+        "coords": [[18.5074, 73.8077], [18.5110, 73.8120], [18.5030, 73.8040]],
+        "base_flow": 840.0,
+        "dept": "Pune Municipal Corporation (PMC)"
+    },
+    "Mumbai (Andheri West - Zone K)": {
+        "ward": "Mumbai Andheri West • Zone K",
+        "coords": [[19.1364, 72.8296], [19.1400, 72.8340], [19.1320, 72.8250]],
+        "base_flow": 1250.0,
+        "dept": "Brihanmumbai Municipal Corporation (BMC)"
+    },
+    "Nashik (Panchavati - Sector 2)": {
+        "ward": "Nashik Panchavati • Sector 2",
+        "coords": [[20.0080, 73.7920], [20.0120, 73.7960], [20.0040, 73.7880]],
+        "base_flow": 620.0,
+        "dept": "Nashik Municipal Corporation (NMC)"
+    },
+    "Nagpur (Dharampeth - Zone 4)": {
+        "ward": "Nagpur Dharampeth • Zone 4",
+        "coords": [[21.1396, 79.0604], [21.1430, 79.0650], [21.1350, 79.0560]],
+        "base_flow": 710.0,
+        "dept": "Nagpur Municipal Corporation (NMC)"
+    }
+}
 
 # --- SIDEBAR SIMULATOR CONTROLS ---
+st.sidebar.markdown("## 🏙️ Municipal Zone")
+selected_city = st.sidebar.selectbox("Select City / Municipality:", list(CITIES.keys()), index=0)
+city_info = CITIES[selected_city]
+
 st.sidebar.markdown("## 🎛️ Pipeline Control Deck")
 live_pulse = st.sidebar.toggle("🟢 Auto-Stream Live Telemetry", value=False)
 
@@ -121,13 +139,34 @@ st.sidebar.markdown("### ⚠️ Fault Injection (Demo)")
 inject_leak = st.sidebar.toggle("🚨 Trigger Underground Pipe Burst", value=False)
 inject_suction = st.sidebar.toggle("☣️ Trigger Sewage Vacuum Suction", value=False)
 
+# --- TOP APP HEADER ---
+col_logo, col_title, col_badge = st.columns([1, 6, 2])
+with col_logo:
+    try:
+        st.image("20261224_161615_0000.png", width=85)
+    except Exception:
+        st.markdown("## 💧")
+with col_title:
+    st.markdown("<h1 style='margin:0; color:#00e5ff; font-size:2.1rem;'>AquaPulse IWS</h1>", unsafe_allow_html=True)
+    st.markdown(f"<p style='margin:0; color:#94a3b8;'><b>Team STORMBREAKER</b> • {city_info['dept']}</p>", unsafe_allow_html=True)
+with col_badge:
+    st.markdown(f"""
+    <div style='background:rgba(16,185,129,0.15); border:1px solid #10b981; border-radius:20px; padding:8px 14px; text-align:center; margin-top:12px;'>
+        <span style='color:#10b981; font-weight:700;'>● AMRUT 2.0 LIVE</span><br>
+        <span style='color:#cbd5e1; font-size:0.8rem;'>{city_info['ward']}</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+st.markdown("<br>", unsafe_allow_html=True)
+
 # --- REAL-TIME TELEMETRY ENGINE ---
 seed_val = int(time.time()) if live_pulse else 42
 np.random.seed(seed_val % 10000)
 
+base_q = city_info["base_flow"]
 time_steps = pd.date_range("2026-12-30 06:00", periods=60, freq="1min")
-q_in = np.random.normal(502, 3.5, 60)
-q_out = q_in - np.random.normal(3.8, 1.2, 60)
+q_in = np.random.normal(base_q, 4.0, 60)
+q_out = q_in - np.random.normal(4.2, 1.3, 60)
 pressure = np.random.normal(0.46, 0.01, 60)
 
 if "Phase 1" in supply_state:
@@ -138,13 +177,13 @@ if "Phase 1" in supply_state:
         pressure[-15:] = np.random.normal(-0.08, 0.01, 15)
 
 elif "Phase 2" in supply_state:
-    q_in = np.random.uniform(700, 950, 60)
-    q_out = np.random.uniform(250, 780, 60)
+    q_in = np.random.uniform(base_q * 1.35, base_q * 1.85, 60)
+    q_out = np.random.uniform(base_q * 0.5, base_q * 1.5, 60)
     pressure = np.random.uniform(0.82, 1.16, 60)
 
 elif "Phase 3" in supply_state:
     if inject_leak:
-        q_out[40:] = q_out[40:] - np.random.normal(152, 6, 20)
+        q_out[40:] = q_out[40:] - np.random.normal(base_q * 0.30, 8, 20)
         pressure[40:] = pressure[40:] - 0.19
 
 df = pd.DataFrame({
@@ -157,7 +196,7 @@ df["Mass_Balance_Loss"] = np.round(df["Inlet_Flow_LPM"] - df["Outlet_Flow_LPM"],
 
 # --- ISOLATION FOREST ANOMALY MODEL ---
 iso_forest = IsolationForest(contamination=0.05, random_state=42)
-iso_forest.fit(np.random.normal(4, 2, (200, 1)))
+iso_forest.fit(np.random.normal(4.2, 2, (200, 1)))
 df["ML_Anomaly"] = iso_forest.predict(df[["Mass_Balance_Loss"]])
 latest = df.iloc[-1]
 
@@ -176,16 +215,16 @@ tab1, tab2, tab3 = st.tabs(["📡 Live Command Center", "🧠 AI Hydraulic Analy
 with tab1:
     if "Phase 1" in supply_state:
         if latest["Pressure_MPa"] < 0:
-            st.error("☣️ **CRITICAL SEWAGE SUCTION ALERT:** Negative vacuum pressure (-0.08 MPa) in **Jalgaon Sector 4**! High contamination risk.")
+            st.error(f"☣️ **CRITICAL SEWAGE SUCTION ALERT:** Negative vacuum pressure (-0.08 MPa) in **{city_info['ward']}**! High contamination risk.")
         else:
             st.info("💤 **DRY MODE (IDLE):** Supply off. ESP32 nodes in Ultra-Low Power Sleep; vacuum watch active.")
     elif "Phase 2" in supply_state:
         st.warning("🛡️ **SURGE MASKING ACTIVE:** Morning valve-opening pressure spikes (1.10+ MPa) suppressed. **0 False Alarms.**")
     elif "Phase 3" in supply_state:
         if latest["ML_Anomaly"] == -1 and latest["Mass_Balance_Loss"] > 25:
-            st.error(f"🚨 **UNDERGROUND PIPE BURST CONFIRMED:** AI flagged **{latest['Mass_Balance_Loss']} L/min** water loss in **Sector 4 (Jalgaon DMA)**!")
+            st.error(f"🚨 **UNDERGROUND PIPE BURST CONFIRMED:** AI flagged **{latest['Mass_Balance_Loss']} L/min** water loss in **{city_info['ward']}**!")
         else:
-            st.success("✅ **SYSTEM OPTIMAL:** Inlet and outlet volumes balanced. Zero leaks detected.")
+            st.success(f"✅ **SYSTEM OPTIMAL ({city_info['ward']}):** Inlet and outlet volumes balanced. Zero leaks detected.")
 
     col_chart, col_map = st.columns([3, 2])
     with col_chart:
@@ -205,16 +244,13 @@ with tab1:
         st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
     with col_map:
-        st.markdown("#### 🗺️ Jalgaon Ward 12 GIS Map")
-        map_data = pd.DataFrame({
-            "lat": [21.0077, 21.0120, 21.0045],
-            "lon": [75.5626, 75.5680, 75.5590]
-        })
+        st.markdown(f"#### 🗺️ {selected_city.split(' ')[0]} GIS Zone Map")
+        map_data = pd.DataFrame(city_info["coords"], columns=["lat", "lon"])
         st.map(map_data, zoom=13)
-        st.caption("📍 Pinpointed DMA: Sector 4 | Node Cost: ₹3,500 | LiFePO4: 98%")
+        st.caption(f"📍 Active DMA: {city_info['ward']} | Node Cost: ₹3,500")
 
 with tab2:
-    st.markdown("#### 🔬 Pressure & Mass-Balance Telemetry Logs")
+    st.markdown(f"#### 🔬 Pressure & Mass-Balance Logs — {city_info['ward']}")
     fig_p = go.Figure()
     fig_p.add_trace(go.Scatter(x=df["Time"], y=df["Pressure_MPa"], name="Pressure (MPa)", fill='tozeroy', line=dict(color="#f59e0b", width=3)))
     fig_p.update_layout(
@@ -222,29 +258,3 @@ with tab2:
         plot_bgcolor="rgba(6, 11, 20, 0.8)",
         font=dict(color="#e2e8f0"),
         height=260,
-        margin=dict(l=10, r=10, t=20, b=10),
-        yaxis_title="Pressure (MPa)"
-    )
-    st.plotly_chart(fig_p, use_container_width=True, config={"displayModeBar": False})
-    st.dataframe(df.tail(8), use_container_width=True)
-
-with tab3:
-    st.markdown("#### 📲 Live Twilio WhatsApp Engineer Dispatch Preview")
-    if ("Phase 3" in supply_state and inject_leak) or ("Phase 1" in supply_state and inject_suction):
-        alert_type = "🚨 MAJOR PIPE BURST DETECTED" if inject_leak else "☣️ NEGATIVE SEWAGE SUCTION DETECTED"
-        st.markdown(f"""
-        <div class="whatsapp-card">
-            <b style="color:#25D366;">✓✓ WhatsApp Dispatch Sent • Jalgaon Municipal Water Dept.</b><br><br>
-            <b>{alert_type}</b><br>
-            • <b>Location:</b> DMA Sector 4, Ward 12, Jalgaon (21.0077° N, 75.5626° E)<br>
-            • <b>Measured Loss:</b> {latest['Mass_Balance_Loss']} L/min | <b>Pressure:</b> {latest['Pressure_MPa']} MPa<br>
-            • <b>Action Required:</b> Dispatch field valve team immediately.
-        </div>
-        """, unsafe_allow_html=True)
-    else:
-        st.info("No active emergencies. Toggle **Trigger Underground Pipe Burst** or **Trigger Sewage Vacuum Suction** in the sidebar to preview the automated WhatsApp dispatch.")
-
-# --- AUTO-STREAM LOOP ---
-if live_pulse:
-    time.sleep(2)
-    st.rerun()
