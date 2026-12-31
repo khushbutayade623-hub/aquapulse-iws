@@ -8,7 +8,13 @@ import time
 # --- PAGE CONFIG ---
 st.set_page_config(page_title="AquaPulse IWS | Municipal Leak & Contamination Dashboard", layout="wide")
 
-st.title("💧 AquaPulse IWS: Surge-Aware Leak & Contamination Detection")
+logo_col, title_col = st.columns([1, 8])
+with logo_col:
+    st.image("logo.png", width=80)
+with title_col:
+    st.title("AquaPulse IWS: Surge-Aware Leak & Contamination Detection")
+    st.markdown("**Team STORMBREAKER | Smart Municipal Water Monitoring (AMRUT 2.0)**")
+    
 st.markdown("**Team STORMBREAKER | Smart Municipal Water Monitoring (AMRUT 2.0)**")
 
 # --- SIDEBAR CONTROLS (FOR LIVE HACKATHON DEMO) ---
